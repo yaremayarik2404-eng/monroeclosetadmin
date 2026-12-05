@@ -13,7 +13,6 @@ let activeView = 'catalog' // 'catalog' | 'editor'
 let catalogDisplayMode = 'table' // 'table' | 'grid'
 let editingProductId = null
 
-// Галерея у формі: елементи виду { type: 'url' | 'file', src: string, file?: File }
 let galleryItems = []
 let activePhotoIndex = 0
 
