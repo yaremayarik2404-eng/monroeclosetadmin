@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monroe Closet Studio — Панель керування</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body class="is-auth-locked">
+
+    <!-- ЕКРАН АВТОРИЗАЦІЇ (AUTH GATE) -->
+    <section id="authGate" class="auth-gate" aria-label="Вхід в адмін-панель">
+        <div class="auth-card">
+            <div class="auth-brand-wrap">
+                <div class="auth-brand">MONROE CLOSET STUDIO</div>
+                <span class="brand-tag">STUDIO ADMIN</span>
+            </div>
+            <h1 class="auth-title">Вхід у панель керування</h1>
+            <p class="auth-subtitle">Увійдіть за допомогою облікового запису адміністратора Supabase</p>
+
+            <form id="loginForm" class="auth-form" novalidate>
+                <div class="auth-field">
+                    <label for="loginEmail">Email</label>
+                    <input type="email" id="loginEmail" required autocomplete="email" placeholder="admin@monroecloset.studio">
+                </div>
+                <div class="auth-field">
+                    <label for="loginPassword">Пароль</label>
+                    <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••">
+                </div>
+                <div id="loginError" class="auth-error" role="alert"></div>
+                <button type="submit" id="loginSubmitBtn" class="btn-primary-dark auth-submit-btn">
+                    <span id="loginSubmitText">Увійти</span>
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- ВЕРХНЯ НАВІГАЦІЯ ТА ШАПКА -->
+    <header class="admin-topbar">
+        <div class="topbar-inner">
+            <div class="brand-group">
+                <a href="#" class="brand-title" id="navBrandHome">MONROE CLOSET STUDIO</a>
+                <span class="brand-tag">STUDIO ADMIN</span>
+            </div>
+
+            <!-- Швидка статистика в шапці -->
+            <div class="quick-stats-strip">
+                <div class="stat-pill" title="Загальна кількість товарів у каталозі">
+                    <span class="stat-pill-label">Всього:</span>
+                    <span class="stat-pill-val" id="statTotalCount">0</span>
+                </div>
+                <div class="stat-pill" title="Товари, виведені на головну сторінку">
+                    <span class="stat-pill-label">На головній:</span>
+                    <span class="stat-pill-val" id="statMainPageCount">0</span>
+                </div>
+                <div class="stat-pill" title="Товари, доступні для оренди">
+                    <span class="stat-pill-label">Оренда:</span>
+                    <span class="stat-pill-val" id="statRentalCount">0</span>
+                </div>
+            </div>
+
+            <!-- Вкладки навігації -->
+            <nav class="nav-tabs">
+                <button type="button" class="nav-tab-btn is-active" id="tabCatalogBtn">
+                    <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                    </svg>
+                    Каталог товарів
+                    <span class="badge-count" id="catalogBadgeCount">0</span>
+                </button>
+                <button type="button" class="nav-tab-btn" id="tabNewProductBtn">
+                    <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    Додати товар
+                </button>
+                <button type="button" class="nav-tab-btn btn-logout" id="btnLogout" title="Вийти з акаунту">
+                    <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    Вийти
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Спливаючі сповіщення (Toasts) -->
+    <div id="toastContainer" class="toast-container"></div>
+    
+
+    <main class="admin-main container">
+
+        <!-- ===================================================================
+             РОЗДІЛ 1: КАТАЛОГ ТА СПИСОК ТОВАРІВ
+             =================================================================== -->
+        <section id="viewCatalog" class="admin-view is-active">
+            
+            <!-- Панель дій та фільтрів -->
+            <div class="catalog-toolbar">
+                <div class="toolbar-search-wrap">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="catalogSearchInput" class="toolbar-search-input" placeholder="Пошук за назвою або брендом...">
+                    <button type="button" id="clearSearchBtn" class="clear-search-btn" title="Очистити пошук" style="display: none;">×</button>
+                </div>
+
+                <div class="toolbar-filters">
+                    <!-- Фільтр категорій -->
+                    <select id="filterCategory" class="toolbar-select" title="Фільтр за категорією">
+                        <option value="">Всі категорії</option>
+                    </select>
+
+                    <!-- Фільтр стану -->
+                    <select id="filterCondition" class="toolbar-select" title="Фільтр за станом">
+                        <option value="">Весь стан</option>
+                        <option value="New">NEW</option>
+                        <option value="Pre-loved">PRE-LOVED</option>
+                    </select>
+
+                    <!-- Фільтр опцій -->
+                    <select id="filterSpecial" class="toolbar-select" title="Спеціальні фільтри">
+                        <option value="">Всі товари</option>
+                        <option value="main">Тільки на головній</option>
+                        <option value="rental">Тільки оренда</option>
+                    </select>
+
+                    <!-- Сортування -->
+                    <select id="sortSelect" class="toolbar-select" title="Сортування">
+                        <option value="newest">Найновіші спочатку</option>
+                        <option value="oldest">Найстаріші спочатку</option>
+                        <option value="price-asc">Ціна: від меншої</option>
+                        <option value="price-desc">Ціна: від більшої</option>
+                        <option value="title-asc">За назвою (А–Я)</option>
+                    </select>
+
+                    <!-- Перемикач виглядів: Таблиця / Плитка -->
+                    <div class="view-mode-toggle">
+                        <button type="button" class="view-btn is-active" id="btnViewTable" title="Табличний вигляд">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="3" y1="6" x2="21" y2="6"></line>
+                                <line x1="3" y1="12" x2="21" y2="12"></line>
+                                <line x1="3" y1="18" x2="21" y2="18"></line>
+                            </svg>
+                        </button>
+                        <button type="button" class="view-btn" id="btnViewGrid" title="Вигляд картками">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="7" height="7"></rect>
+                                <rect x="14" y="3" width="7" height="7"></rect>
+                                <rect x="14" y="14" width="7" height="7"></rect>
+                                <rect x="3" y="14" width="7" height="7"></rect>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Кнопка оновити -->
+                    <button type="button" id="btnRefreshCatalog" class="btn-refresh" title="Оновити список із бази">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <polyline points="1 20 1 14 7 14"></polyline>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Результати фільтрації (підказка кількості) -->
+            <div class="catalog-summary-bar">
+                <span id="catalogResultsCountText">Завантаження товарів...</span>
+                <button type="button" id="btnResetFilters" class="btn-text-link" style="display: none;">Скинути всі фільтри</button>
+            </div>
+
+            <!-- Контейнер списку (Таблиця або Сітка) -->
+            <div id="catalogContent">
+                <!-- Таблиця товарів -->
+                <div class="table-responsive" id="catalogTableView">
+                    <table class="editorial-table">
+                        <thead>
+                            <tr>
+                                <th class="th-photo">Фото</th>
+                                <th class="th-brand">Бренд &amp; Назва</th>
+                                <th class="th-cat">Категорія</th>
+                                <th class="th-cond">Стан</th>
+                                <th class="th-price">Ціна</th>
+                                <th class="th-featured">Головна</th>
+                                <th class="th-date">Створено</th>
+                                <th class="th-actions">Дії</th>
+                            </tr>
+                        </thead>
+                        <tbody id="catalogTableBody">
+                            <!-- Рядки генеруються через JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Сітка товарів -->
+                <div class="products-editorial-grid" id="catalogGridView" style="display: none;">
+                    <!-- Картки генеруються через JS -->
+                </div>
+
+                <!-- Стан порожнього каталогу / пошуку -->
+                <div id="emptyCatalogState" class="empty-state" style="display: none;">
+                    <div class="empty-state-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="8" y1="12" x2="16" y2="12"></line>
+                        </svg>
+                    </div>
+                    <h3 class="empty-state-title" id="emptyStateTitle">Товарів не знайдено</h3>
+                    <p class="empty-state-desc" id="emptyStateDesc">Спробуйте змінити критерії пошуку або фільтрації</p>
+                    <button type="button" class="btn-primary-dark empty-action-btn" id="emptyStateActionBtn">
+                        Додати новий товар
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+
+        <!-- ===================================================================
+             РОЗДІЛ 2: РЕДАКТОР / ДОДАВАННЯ ТОВАРУ
+             =================================================================== -->
+        <section id="viewEditor" class="admin-view">
+
+            <!-- Шапка редактора з повідомленням про режим (новий або редагування) -->
+            <div class="editor-header-bar">
+                <div class="editor-mode-info">
+                    <span class="editor-badge" id="editorModeBadge">НОВИЙ ТОВАР</span>
+                    <h2 class="editor-title" id="editorHeaderTitle">Створення позиції в каталозі</h2>
+                </div>
+                <div class="editor-header-actions">
+                    <button type="button" id="btnCancelEdit" class="btn-secondary" style="display: none;">
+                        ← Повернутися до каталогу
+                    </button>
+                    <button type="button" id="btnResetForm" class="btn-secondary">
+                        Очистити поля
+                    </button>
+                </div>
+            </div>
+
+            <!-- Форма товару (збережено та розширено оригінальний розкішний макет) -->
+            <form id="productForm" class="product-detail-section">
+                <input type="hidden" id="editingProductId" value="">
+
+                <div class="product-detail-grid">
+                    
+                    <!-- ЛІВА КОЛОНКА: ГАЛЕРЕЯ -->
+                    <div class="product-gallery">
+                        <div class="product-thumbs" id="thumbsColumn">
+                            <!-- Мініатюри фото генеруються динамічно -->
+                            <label for="images" class="thumb-add-btn" title="Додати ще фото">+</label>
+                        </div>
+
+                        <div class="product-main-stage" id="mainStage">
+                            <img id="mainPreviewImg" src="" alt="" style="display: none;">
+                            
+                            <label for="images" class="upload-placeholder" id="uploadPlaceholder">
+                                <span class="upload-plus">+</span>
+                                <span class="upload-text">Завантажити фото товару</span>
+                                <span class="upload-hint">Натисніть або перетягніть файли (JPG, PNG, WebP)</span>
+                            </label>
+
+                            <label for="images" class="change-photos-badge" id="changePhotosBadge" style="display: none;">
+                                + Додати ще фото
+                            </label>
+
+                            <!-- Кнопка швидкого видалення активного фото -->
+                            <button type="button" id="btnDeleteActivePhoto" class="stage-delete-badge" style="display: none;" title="Видалити поточне фото">
+                                🗑️ Видалити це фото
+                            </button>
+                        </div>
+
+                        <input type="file" id="images" accept="image/*" multiple hidden>
+                        <div class="gallery-counter-hint" id="galleryCounterHint">0 фотографій</div>
+                    </div>
+
+                    <!-- ПРАВА КОЛОНКА: ІНФОРМАЦІЯ ПРО ТОВАР -->
+                    <div class="editorial-info">
+                        
+                        <!-- Бренд зліва, Стан справа -->
+                        <div class="editorial-header">
+                            <input type="text" id="brand" class="inline-brand-input" placeholder="БРЕНД (НАПР. CHANEL, ZARA)" required>
+                            
+                            <select id="condition" class="inline-condition-select" required>
+                                <option value="New">NEW</option>
+                                <option value="Pre-loved">PRE-LOVED</option>
+                            </select>
+                        </div>
+
+                        <!-- Великий заголовок товару -->
+                        <input type="text" id="title" class="inline-title-input" placeholder="Назва товару" required>
+
+                        <!-- Ціна -->
+                        <div class="editorial-price-row">
+                            <input type="number" id="price" class="inline-price-input" min="0" step="1" placeholder="0" required>
+                            <span class="currency-symbol">₴</span>
+                        </div>
+
+                        <!-- Базові атрибути в стилі рядків (зліва ключ, справа значення) -->
+                        <div class="editorial-meta-lines">
+                            <div class="meta-line">
+                                <span class="meta-label">CATEGORY *</span>
+                                <select id="category" class="meta-input meta-select" required>
+                                    <option value="">Оберіть категорію</option>
+                                    <option value="Clothing">Clothing</option>
+                                    <option value="Bags">Bags</option>
+                                    <option value="Shoes">Shoes</option>
+                                    <option value="Accessories / Jewelry">Accessories / Jewelry</option>
+                                </select>
+                            </div>
+
+                            <div class="meta-line" id="subcategoryRow" style="display: none;">
+                                <label for="subcategory" class="meta-label">SUBCATEGORY</label>
+                                <div class="subcategory-control">
+                                    <select id="subcategory" class="meta-input meta-select">
+                                        <option value="">Оберіть підкатегорію</option>
+                                        <option value="Outerwear">Outerwear</option>
+                                        <option value="Blazers">Blazers</option>
+                                        <option value="Dresses">Dresses</option>
+                                        <option value="Tops / T-shirts">Tops / T-shirts</option>
+                                        <option value="Shirts / Blouses">Shirts / Blouses</option>
+                                        <option value="Pants">Pants</option>
+                                        <option value="Jeans">Jeans</option>
+                                        <option value="Skirts">Skirts</option>
+                                    </select>
+                                    <input
+                                        type="text"
+                                        id="subcategoryCustom"
+                                        class="meta-input subcategory-custom-input"
+                                        placeholder="Або введіть свою підкатегорію..."
+                                        style="display: none;"
+                                    >
+                                    <button
+                                        type="button"
+                                        id="toggleCustomSubcatBtn"
+                                        class="subcat-mode-btn"
+                                        title="Ввести свою підкатегорію вручну"
+                                    >
+                                        Своя
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="meta-line">
+                                <label class="meta-label checkbox-label" for="rental_available">
+                                    <input type="checkbox" id="rental_available">
+                                    <span>RENTAL AVAILABLE</span>
+                                </label>
+                                <div class="rental-inline-wrap" id="rentalPriceGroup" style="display: none;">
+                                    <input type="number" id="rental_price" class="meta-input" min="0" step="1" placeholder="Ціна/день">
+                                    <span class="meta-unit">₴/день</span>
+                                </div>
+                            </div>
+                            <div class="meta-line">
+                                <label class="meta-label checkbox-label" for="is-on-main-page">
+                                    <input type="checkbox" id="is-on-main-page">
+                                    <span>FEATURE ON MAIN PAGE</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Головна кнопка збереження -->
+                        <div class="editorial-actions">
+                            <button type="submit" id="submitBtn" class="btn-primary-dark">
+                                <span id="submitBtnText">ДОДАТИ ТОВАР</span> — <span id="btnPricePreview">0</span> ₴
+                            </button>
+                            <div id="formErrorMessage" class="form-error-inline"></div>
+                        </div>
+
+                        <!-- Блок DETAILS & MEASUREMENTS -->
+                        <div class="ed-block">
+                            <div class="ed-block-header">
+                                <h3 class="ed-block-title">DETAILS &amp; MEASUREMENTS</h3>
+                                <button type="button" id="addDetailRowBtn" class="btn-add-detail">+ Рядок</button>
+                            </div>
+
+                            <ul class="ed-specs-editor" id="detailsContainer">
+                                <!-- Рядки генеруються через JS -->
+                            </ul>
+                        </div>
+
+                        <!-- Блок DESCRIPTION -->
+                        <div class="ed-block">
+                            <h3 class="ed-block-title">DESCRIPTION</h3>
+                            <textarea id="description" class="ed-desc-input" placeholder="Введіть детальний опис товару..."></textarea>
+                        </div>
+
+                    </div>
+                </div>
+            </form>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================
+         МОДАЛЬНІ ВІКНА
+         =================================================================== -->
+
+    <!-- 1. Модальне вікно підтвердження видалення товару -->
+    <div id="deleteModal" class="admin-modal" aria-hidden="true">
+        <div class="modal-backdrop" id="deleteModalBackdrop"></div>
+        <div class="modal-dialog">
+            <button type="button" class="modal-close" id="deleteModalClose">×</button>
+            <div class="modal-header">
+                <span class="modal-badge-danger">ПІДТВЕРДЖЕННЯ ВИДАЛЕННЯ</span>
+                <h3 class="modal-title">Видалити товар?</h3>
+            </div>
+            <div class="modal-body">
+                <div class="delete-item-preview" id="deleteItemPreview">
+                    <img id="deleteItemImg" src="" alt="Товар">
+                    <div class="delete-item-info">
+                        <div class="delete-brand" id="deleteItemBrand"></div>
+                        <div class="delete-title" id="deleteItemTitle"></div>
+                        <div class="delete-price" id="deleteItemPrice"></div>
+                    </div>
+                </div>
+                <p class="modal-warning-text">
+                    Цей товар буде назавжди видалено з бази даних. Відновити його буде неможливо.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="btnCancelDelete">Скасувати</button>
+                <button type="button" class="btn-danger" id="btnConfirmDelete">
+                    <span id="btnConfirmDeleteText">Видалити назавжди</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Модальне вікно швидкого перегляду товару -->
+    <div id="previewModal" class="admin-modal" aria-hidden="true">
+        <div class="modal-backdrop" id="previewModalBackdrop"></div>
+        <div class="modal-dialog modal-dialog-lg">
+            <button type="button" class="modal-close" id="previewModalClose">×</button>
+            <div class="preview-modal-grid" id="previewModalContent">
+                <!-- Вміст генерується через JS -->
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="main.js"></script>
+</body>
+</html>
