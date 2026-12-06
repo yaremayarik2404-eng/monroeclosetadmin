@@ -10,7 +10,7 @@ const supabase = createClient(supabaseUrl, supabaseKey)
 // ==========================================================================
 let allProducts = []
 let activeView = 'catalog' // 'catalog' | 'editor'
-let catalogDisplayMode = 'table' // 'table' | 'grid'
+let catalogDisplayMode = window.innerWidth <= 768 ? 'grid' : 'table' // 'table' | 'grid'
 let editingProductId = null
 
 let galleryItems = []
@@ -1316,6 +1316,8 @@ supabase.auth.onAuthStateChange((event) => {
 // ІНІЦІАЛІЗАЦІЯ ПРИ СТАРТІ
 // ==========================================================================
 async function initApp() {
+    btnViewTable.classList.toggle('is-active', catalogDisplayMode === 'table')
+    btnViewGrid.classList.toggle('is-active', catalogDisplayMode === 'grid')
     initDefaultDetails()
     const { data: { session } } = await supabase.auth.getSession()
     const isAllowed = await verifyAdminSession(session)
