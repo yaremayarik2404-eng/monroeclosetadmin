@@ -15,6 +15,7 @@ let editingProductId = null
 
 let galleryItems = []
 let activePhotoIndex = 0
+let isSoldState = false
 
 // Товар для видалення (модальне вікно)
 let productPendingDelete = null
@@ -80,6 +81,7 @@ const imagesInput = document.querySelector('#images')
 const thumbsColumn = document.querySelector('#thumbsColumn')
 const mainStage = document.querySelector('#mainStage')
 const mainPreviewImg = document.querySelector('#mainPreviewImg')
+const editorMainSoldRibbon = document.querySelector('#editorMainSoldRibbon')
 const uploadPlaceholder = document.querySelector('#uploadPlaceholder')
 const changePhotosBadge = document.querySelector('#changePhotosBadge')
 const btnDeleteActivePhoto = document.querySelector('#btnDeleteActivePhoto')
@@ -97,6 +99,8 @@ const rentalCheckbox = document.querySelector('#rental_available')
 const rentalPriceGroup = document.querySelector('#rentalPriceGroup')
 const rentalPriceInput = document.querySelector('#rental_price')
 const isOnMainPage = document.querySelector('#is-on-main-page')
+const soldStatusBtn = document.querySelector('#soldStatusBtn')
+const soldStatusBtnText = document.querySelector('#soldStatusBtnText')
 const descriptionInput = document.querySelector('#description')
 
 const detailsContainer = document.querySelector('#detailsContainer')
@@ -114,6 +118,7 @@ const btnCancelDelete = document.querySelector('#btnCancelDelete')
 const btnConfirmDelete = document.querySelector('#btnConfirmDelete')
 const btnConfirmDeleteText = document.querySelector('#btnConfirmDeleteText')
 const deleteItemImg = document.querySelector('#deleteItemImg')
+const deleteItemSoldRibbon = document.querySelector('#deleteItemSoldRibbon')
 const deleteItemBrand = document.querySelector('#deleteItemBrand')
 const deleteItemTitle = document.querySelector('#deleteItemTitle')
 const deleteItemPrice = document.querySelector('#deleteItemPrice')
@@ -277,6 +282,8 @@ function getFilteredAndSortedProducts() {
         // Спеціальні фільтри
         if (spec === 'main' && !product.isonmainpage) return false
         if (spec === 'rental' && !product.rental_available) return false
+        if (spec === 'available' && product.is_sold) return false
+        if (spec === 'sold' && !product.is_sold) return false
 
         return true
     })
@@ -382,6 +389,19 @@ btnViewGrid.addEventListener('click', () => {
 })
 
 // ==========================================================================
+// ДОПОМІЖНІ ФУНКЦІЇ ДЛЯ СТАТУСУ "AVAILABLE" / "SOLD OUT"
+// ==========================================================================
+function renderSoldRibbonHtml(isSold, sizeClass = '') {
+    if (!isSold) return ''
+    const cls = sizeClass ? `sold-out-ribbon ${sizeClass}` : 'sold-out-ribbon'
+    return `<div class="${cls}">Sold out</div>`
+}
+
+function renderSoldButtonInnerHtml(isSold) {
+    return `<span class="sold-status-dot"></span><span>${isSold ? 'Sold out' : 'Available'}</span>`
+}
+
+// ==========================================================================
 // РЕНДЕРИНГ ТАБЛИЧНОГО ВИГЛЯДУ
 // ==========================================================================
 function renderTableView(products) {
@@ -414,6 +434,7 @@ function renderTableView(products) {
             <td>
                 <div class="table-thumb-wrap" data-id="${product.id}" title="Переглянути товар">
                     <img src="${firstImage}" alt="${product.title || ''}" class="table-thumb-img" loading="lazy">
+                    ${renderSoldRibbonHtml(product.is_sold, 'sold-out-ribbon--xs')}
                     ${imagesCount > 1 ? `<span class="table-photo-count">${imagesCount}</span>` : ''}
                 </div>
             </td>
@@ -429,6 +450,11 @@ function renderTableView(products) {
             <td>
                 <div class="table-price-val">${formattedPrice} ₴</div>
                 ${rentalPart}
+            </td>
+            <td class="table-switch-cell">
+                <button type="button" class="sold-status-btn sold-status-btn-sm btn-toggle-sold-table ${product.is_sold ? 'is-sold' : 'is-available'}" data-id="${product.id}" title="Змінити статус наявності">
+                    ${renderSoldButtonInnerHtml(product.is_sold)}
+                </button>
             </td>
             <td class="table-switch-cell">
                 <label class="toggle-switch" title="Відображати на головній сторінці">
@@ -467,6 +493,12 @@ function renderTableView(products) {
         tr.querySelector('.btn-action-edit').addEventListener('click', () => startEditingProduct(product))
         tr.querySelector('.btn-action-delete').addEventListener('click', () => openDeleteModal(product))
 
+        const toggleSoldBtn = tr.querySelector('.btn-toggle-sold-table')
+        toggleSoldBtn.addEventListener('click', async () => {
+            toggleSoldBtn.disabled = true
+            await toggleProductSold(product.id, !product.is_sold)
+        })
+
         const toggleMainInput = tr.querySelector('.toggle-main-page')
         toggleMainInput.addEventListener('change', async (e) => {
             const isChecked = e.target.checked
@@ -496,6 +528,7 @@ function renderGridView(products) {
         card.innerHTML = `
             <div class="product-card-photo-wrap" title="Переглянути деталі">
                 <img src="${firstImage}" alt="${escapeHtml(product.title || '')}" loading="lazy">
+                ${renderSoldRibbonHtml(product.is_sold)}
                 <div class="product-card-badges">
                     ${product.isonmainpage ? '<span class="card-badge featured">ГОЛОВНА</span>' : ''}
                     ${product.condition === 'New' ? '<span class="card-badge">NEW</span>' : ''}
@@ -506,6 +539,11 @@ function renderGridView(products) {
                 <div class="card-brand">${escapeHtml(product.brand || '—')}</div>
                 <div class="card-title">${escapeHtml(product.title || 'Без назви')}</div>
                 <div class="card-meta-sub">${escapeHtml(product.category || '')} ${product.subcategory ? '• ' + escapeHtml(product.subcategory) : ''}</div>
+                <div class="card-sold-row">
+                    <button type="button" class="sold-status-btn sold-status-btn-sm btn-toggle-sold-grid ${product.is_sold ? 'is-sold' : 'is-available'}" title="Змінити статус наявності">
+                        ${renderSoldButtonInnerHtml(product.is_sold)}
+                    </button>
+                </div>
                 <div class="card-footer">
                     <div class="card-price">${formattedPrice} ₴</div>
                     <div class="card-actions">
@@ -527,6 +565,11 @@ function renderGridView(products) {
         `
 
         card.querySelector('.product-card-photo-wrap').addEventListener('click', () => openPreviewModal(product))
+        const gridSoldBtn = card.querySelector('.btn-toggle-sold-grid')
+        gridSoldBtn.addEventListener('click', async () => {
+            gridSoldBtn.disabled = true
+            await toggleProductSold(product.id, !product.is_sold)
+        })
         card.querySelector('.btn-grid-edit').addEventListener('click', () => startEditingProduct(product))
         card.querySelector('.btn-grid-delete').addEventListener('click', () => openDeleteModal(product))
 
@@ -556,6 +599,35 @@ async function toggleProductMainPage(id, isonmainpage) {
     }
 }
 
+// Швидке перемикання "Available" / "Sold out" прямо зі списку або перегляду
+async function toggleProductSold(id, is_sold) {
+    try {
+        const { error } = await supabase
+            .from('products')
+            .update({ is_sold })
+            .eq('id', id)
+
+        if (error) throw error
+
+        const item = allProducts.find(p => p.id === id)
+        if (item) item.is_sold = is_sold
+
+        // Якщо цей же товар зараз відкритий у редакторі — синхронізуємо
+        if (editingProductId === id) {
+            setEditorSoldState(is_sold)
+        }
+
+        applyFiltersAndRender()
+        showToast(is_sold ? 'Статус змінено на Sold out' : 'Статус змінено на Available', 'success', 2000)
+        return true
+    } catch (err) {
+        console.error('Помилка оновлення статусу наявності:', err)
+        showToast(`Помилка оновлення: ${err.message}`, 'error')
+        loadProducts(true)
+        return false
+    }
+}
+
 // ==========================================================================
 // ГАЛЕРЕЯ У РЕДАКТОРІ (ПІДТРИМКА URL ТА НОВИХ ФАЙЛІВ)
 // ==========================================================================
@@ -568,6 +640,7 @@ function renderGallery() {
     if (galleryItems.length === 0) {
         mainPreviewImg.style.display = 'none'
         mainPreviewImg.removeAttribute('src')
+        editorMainSoldRibbon.style.display = 'none'
         uploadPlaceholder.style.display = 'flex'
         changePhotosBadge.style.display = 'none'
         btnDeleteActivePhoto.style.display = 'none'
@@ -583,6 +656,7 @@ function renderGallery() {
     btnDeleteActivePhoto.style.display = 'block'
     mainPreviewImg.style.display = 'block'
     mainPreviewImg.src = galleryItems[activePhotoIndex].src
+    editorMainSoldRibbon.style.display = isSoldState ? 'block' : 'none'
 
     galleryItems.forEach((item, index) => {
         const thumb = document.createElement('div')
@@ -608,6 +682,12 @@ function renderGallery() {
         })
 
         thumb.appendChild(img)
+        if (isSoldState) {
+            const ribbon = document.createElement('div')
+            ribbon.className = 'sold-out-ribbon sold-out-ribbon--sm'
+            ribbon.textContent = 'Sold out'
+            thumb.appendChild(ribbon)
+        }
         thumb.appendChild(removeBtn)
         thumbsColumn.insertBefore(thumb, addBtn)
     })
@@ -761,6 +841,19 @@ function updatePricePreview() {
 
 priceInput.addEventListener('input', updatePricePreview)
 
+function setEditorSoldState(sold) {
+    isSoldState = Boolean(sold)
+    soldStatusBtn.classList.toggle('is-sold', isSoldState)
+    soldStatusBtn.classList.toggle('is-available', !isSoldState)
+    soldStatusBtn.setAttribute('aria-pressed', String(isSoldState))
+    soldStatusBtnText.textContent = isSoldState ? 'Sold out' : 'Available'
+    renderGallery()
+}
+
+soldStatusBtn.addEventListener('click', () => {
+    setEditorSoldState(!isSoldState)
+})
+
 rentalCheckbox.addEventListener('change', () => {
     const isChecked = rentalCheckbox.checked
     rentalPriceGroup.style.display = isChecked ? 'flex' : 'none'
@@ -835,6 +928,7 @@ function resetEditorToCreateMode() {
     btnCancelEdit.style.display = 'none'
 
     form.reset()
+    setEditorSoldState(false)
     updateSubcategoryVisibility()
     galleryItems = []
     activePhotoIndex = 0
@@ -872,6 +966,7 @@ function startEditingProduct(product) {
     rentalPriceInput.value = product.rental_price || ''
 
     isOnMainPage.checked = Boolean(product.isonmainpage)
+    setEditorSoldState(Boolean(product.is_sold))
 
     // Завантажуємо існуючі фото в галерею
     galleryItems = []
@@ -990,7 +1085,8 @@ form.addEventListener('submit', async (event) => {
             rental_price: (isRentalAvailable && rentalPriceVal !== '') ? Number(rentalPriceVal) : null,
             images: finalImageUrls,
             description: descriptionInput.value.trim() || null,
-            isonmainpage: isOnMainPage.checked
+            isonmainpage: isOnMainPage.checked,
+            is_sold: isSoldState
         }
 
         if (isEditMode) {
@@ -1047,6 +1143,7 @@ function openDeleteModal(product) {
         : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="60" height="80" fill="%23eee"><rect width="100%" height="100%"/></svg>'
 
     deleteItemImg.src = firstImage
+    deleteItemSoldRibbon.style.display = product.is_sold ? 'block' : 'none'
     deleteItemBrand.textContent = product.brand || 'Бренд'
     deleteItemTitle.textContent = product.title || 'Назва товару'
     deleteItemPrice.textContent = `${Number(product.price || 0).toLocaleString('uk-UA')} ₴`
@@ -1127,11 +1224,15 @@ function openPreviewModal(product) {
         <div class="preview-gallery-col">
             <div class="preview-gallery-main">
                 <img id="previewModalMainImg" src="${images[0]}" alt="${escapeHtml(product.title || '')}">
+                ${renderSoldRibbonHtml(product.is_sold, 'sold-out-ribbon--lg')}
             </div>
             ${images.length > 1 ? `
                 <div class="preview-gallery-thumbs" id="previewModalThumbs">
                     ${images.map((url, idx) => `
-                        <img src="${url}" class="${idx === 0 ? 'is-active' : ''}" data-idx="${idx}">
+                        <div class="preview-thumb-wrap ${idx === 0 ? 'is-active' : ''}" data-idx="${idx}">
+                            <img src="${url}" alt="Фото ${idx + 1}">
+                            ${renderSoldRibbonHtml(product.is_sold, 'sold-out-ribbon--xs')}
+                        </div>
                     `).join('')}
                 </div>
             ` : ''}
@@ -1172,7 +1273,10 @@ function openPreviewModal(product) {
                 </div>
             ` : ''}
 
-            <div style="display:flex; gap:12px; margin-top:auto; padding-top:16px;">
+            <div style="display:flex; gap:12px; margin-top:auto; padding-top:16px; align-items:center;">
+                <button type="button" class="sold-status-btn ${product.is_sold ? 'is-sold' : 'is-available'}" id="btnPreviewToggleSold" title="Змінити статус наявності">
+                    ${renderSoldButtonInnerHtml(product.is_sold)}
+                </button>
                 <button type="button" class="btn-primary-dark" id="btnPreviewEditThis" style="flex:1;">
                     Редагувати цей товар
                 </button>
@@ -1182,12 +1286,26 @@ function openPreviewModal(product) {
 
     // Перемикання мініатюр у модалці
     const mainImg = previewModalContent.querySelector('#previewModalMainImg')
-    previewModalContent.querySelectorAll('#previewModalThumbs img').forEach(thumb => {
+    previewModalContent.querySelectorAll('#previewModalThumbs .preview-thumb-wrap').forEach(thumb => {
         thumb.addEventListener('click', () => {
-            previewModalContent.querySelectorAll('#previewModalThumbs img').forEach(t => t.classList.remove('is-active'))
+            previewModalContent.querySelectorAll('#previewModalThumbs .preview-thumb-wrap').forEach(t => t.classList.remove('is-active'))
             thumb.classList.add('is-active')
-            mainImg.src = thumb.src
+            mainImg.src = thumb.querySelector('img').src
         })
+    })
+
+    // Кнопка Available / Sold out з модалки
+    const previewSoldBtn = previewModalContent.querySelector('#btnPreviewToggleSold')
+    previewSoldBtn.addEventListener('click', async () => {
+        previewSoldBtn.disabled = true
+        const nextSold = !product.is_sold
+        const ok = await toggleProductSold(product.id, nextSold)
+        if (ok) {
+            product.is_sold = nextSold
+            openPreviewModal(product)
+        } else {
+            previewSoldBtn.disabled = false
+        }
     })
 
     // Кнопка редагувати з модалки

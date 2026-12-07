@@ -133,6 +133,8 @@
                         <option value="">Всі товари</option>
                         <option value="main">Тільки на головній</option>
                         <option value="rental">Тільки оренда</option>
+                        <option value="available">Тільки Available</option>
+                        <option value="sold">Тільки Sold out</option>
                     </select>
 
                     <!-- Сортування -->
@@ -192,6 +194,7 @@
                                 <th class="th-cat">Категорія</th>
                                 <th class="th-cond">Стан</th>
                                 <th class="th-price">Ціна</th>
+                                <th class="th-status">Статус</th>
                                 <th class="th-featured">Головна</th>
                                 <th class="th-date">Створено</th>
                                 <th class="th-actions">Дії</th>
@@ -263,6 +266,7 @@
 
                         <div class="product-main-stage" id="mainStage">
                             <img id="mainPreviewImg" src="" alt="" style="display: none;">
+                            <div id="editorMainSoldRibbon" class="sold-out-ribbon sold-out-ribbon--lg" style="display: none;">Sold out</div>
                             
                             <label for="images" class="upload-placeholder" id="uploadPlaceholder">
                                 <span class="upload-plus">+</span>
@@ -366,12 +370,19 @@
                                     <span>FEATURE ON MAIN PAGE</span>
                                 </label>
                             </div>
+                            <div class="meta-line">
+                                <span class="meta-label">AVAILABILITY</span>
+                                <button type="button" id="soldStatusBtn" class="sold-status-btn is-available" aria-pressed="false">
+                                    <span class="sold-status-dot"></span>
+                                    <span id="soldStatusBtnText">Available</span>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Головна кнопка збереження -->
                         <div class="editorial-actions">
                             <button type="submit" id="submitBtn" class="btn-primary-dark">
-                                <span id="submitBtnText">ДОДАТИ ТОВАР</span> — <span id="btnPricePreview">0</span> ₴
+                                <span id="submitBtnText">ДОДАТИ ТОВАР</span> — <span id="btnPricePreview">0</span> CA$
                             </button>
                             <div id="formErrorMessage" class="form-error-inline"></div>
                         </div>
@@ -416,7 +427,10 @@
             </div>
             <div class="modal-body">
                 <div class="delete-item-preview" id="deleteItemPreview">
-                    <img id="deleteItemImg" src="" alt="Товар">
+                    <div class="delete-item-img-wrap">
+                        <img id="deleteItemImg" src="" alt="Товар">
+                        <div id="deleteItemSoldRibbon" class="sold-out-ribbon sold-out-ribbon--xs" style="display: none;">Sold out</div>
+                    </div>
                     <div class="delete-item-info">
                         <div class="delete-brand" id="deleteItemBrand"></div>
                         <div class="delete-title" id="deleteItemTitle"></div>
