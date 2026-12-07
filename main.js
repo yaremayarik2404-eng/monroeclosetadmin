@@ -16,6 +16,7 @@ let editingProductId = null
 let galleryItems = []
 let activePhotoIndex = 0
 let isSoldState = false
+let isCustomSubcategory = false
 
 // Товар для видалення (модальне вікно)
 let productPendingDelete = null
@@ -95,6 +96,7 @@ const categoryInput = document.querySelector('#category')
 const subcategoryRow = document.querySelector('#subcategoryRow')
 const subcategoryInput = document.querySelector('#subcategory')
 const subcategoryCustomInput = document.querySelector('#subcategoryCustom')
+const toggleCustomSubcatBtn = document.querySelector('#toggleCustomSubcatBtn')
 const rentalCheckbox = document.querySelector('#rental_available')
 const rentalPriceGroup = document.querySelector('#rentalPriceGroup')
 const rentalPriceInput = document.querySelector('#rental_price')
@@ -131,6 +133,34 @@ const previewModalContent = document.querySelector('#previewModalContent')
 
 // Контейнер Toast
 const toastContainer = document.querySelector('#toastContainer')
+
+// ==========================================================================
+// ФОРМАТУВАННЯ ВАЛЮТ ТА БЕЗПЕЧНИХ ЗНАЧЕНЬ
+// ==========================================================================
+function formatNumber(value) {
+    const num = Number(value)
+    const safeNum = Number.isFinite(num) ? num : 0
+    return safeNum.toLocaleString('ca-CA')
+}
+
+function formatPrice(value) {
+    return `${formatNumber(value)} CA$`
+}
+
+function formatRentalPrice(value) {
+    return `${formatNumber(value)} CA$/день`
+}
+
+// Утиліта для безпечного відображення HTML
+function escapeHtml(str) {
+    if (str === null || str === undefined) return ''
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;')
+}
 
 // ==========================================================================
 // TOAST СПОВІЩЕННЯ
@@ -238,7 +268,6 @@ function populateCategoryFilter() {
         if (p.category) categories.add(p.category.trim())
     })
 
-    // Оновлюємо селект у каталозі
     const currentVal = filterCategory.value
     filterCategory.innerHTML = '<option value="">Всі категорії</option>'
     Array.from(categories).sort().forEach(cat => {
@@ -260,8 +289,7 @@ function getFilteredAndSortedProducts() {
     const spec = filterSpecial.value
     const sort = sortSelect.value
 
-    let result = allProducts.filter(product => {
-        // Пошук за назвою або брендом
+    const result = allProducts.filter(product => {
         if (query) {
             const titleMatch = (product.title || '').toLowerCase().includes(query)
             const brandMatch = (product.brand || '').toLowerCase().includes(query)
@@ -269,17 +297,14 @@ function getFilteredAndSortedProducts() {
             if (!titleMatch && !brandMatch && !subcatMatch) return false
         }
 
-        // Категорія
         if (cat && (product.category || '').toLowerCase() !== cat.toLowerCase()) {
             return false
         }
 
-        // Стан
         if (cond && product.condition !== cond) {
             return false
         }
 
-        // Спеціальні фільтри
         if (spec === 'main' && !product.isonmainpage) return false
         if (spec === 'rental' && !product.rental_available) return false
         if (spec === 'available' && product.is_sold) return false
@@ -288,7 +313,6 @@ function getFilteredAndSortedProducts() {
         return true
     })
 
-    // Сортування
     result.sort((a, b) => {
         if (sort === 'newest') {
             return new Date(b.created_at || 0) - new Date(a.created_at || 0)
@@ -297,10 +321,10 @@ function getFilteredAndSortedProducts() {
             return new Date(a.created_at || 0) - new Date(b.created_at || 0)
         }
         if (sort === 'price-asc') {
-            return (a.price || 0) - (b.price || 0)
+            return (Number(a.price) || 0) - (Number(b.price) || 0)
         }
         if (sort === 'price-desc') {
-            return (b.price || 0) - (a.price || 0)
+            return (Number(b.price) || 0) - (Number(a.price) || 0)
         }
         if (sort === 'title-asc') {
             return (a.title || '').localeCompare(b.title || '')
@@ -416,9 +440,9 @@ function renderTableView(products) {
 
         const imagesCount = product.images ? product.images.length : 0
 
-        const formattedPrice = Number(product.price || 0).toLocaleString('uk-UA')
-        const rentalPart = product.rental_available && product.rental_price
-            ? `<div class="table-rental-val">Оренда: ${Number(product.rental_price).toLocaleString('uk-UA')} ₴/д</div>`
+        const formattedPrice = formatPrice(product.price)
+        const rentalPart = product.rental_available && product.rental_price != null && product.rental_price !== ''
+            ? `<div class="table-rental-val">Оренда: ${formatRentalPrice(product.rental_price)}</div>`
             : ''
 
         const isNew = (product.condition || '').toLowerCase() === 'new'
@@ -427,13 +451,13 @@ function renderTableView(products) {
             : '<span class="badge-condition preloved">PRE-LOVED</span>'
 
         const dateStr = product.created_at
-            ? new Date(product.created_at).toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' })
+            ? new Date(product.created_at).toLocaleDateString('ca-CA', { day: '2-digit', month: '2-digit', year: 'numeric' })
             : '—'
 
         tr.innerHTML = `
             <td>
                 <div class="table-thumb-wrap" data-id="${product.id}" title="Переглянути товар">
-                    <img src="${firstImage}" alt="${product.title || ''}" class="table-thumb-img" loading="lazy">
+                    <img src="${firstImage}" alt="${escapeHtml(product.title || '')}" class="table-thumb-img" loading="lazy">
                     ${renderSoldRibbonHtml(product.is_sold, 'sold-out-ribbon--xs')}
                     ${imagesCount > 1 ? `<span class="table-photo-count">${imagesCount}</span>` : ''}
                 </div>
@@ -448,7 +472,7 @@ function renderTableView(products) {
             </td>
             <td>${conditionBadge}</td>
             <td>
-                <div class="table-price-val">${formattedPrice} ₴</div>
+                <div class="table-price-val">${formattedPrice}</div>
                 ${rentalPart}
             </td>
             <td class="table-switch-cell">
@@ -487,7 +511,6 @@ function renderTableView(products) {
             </td>
         `
 
-        // Обробники подій
         tr.querySelector('.table-thumb-wrap').addEventListener('click', () => openPreviewModal(product))
         tr.querySelector('.btn-action-preview').addEventListener('click', () => openPreviewModal(product))
         tr.querySelector('.btn-action-edit').addEventListener('click', () => startEditingProduct(product))
@@ -501,8 +524,7 @@ function renderTableView(products) {
 
         const toggleMainInput = tr.querySelector('.toggle-main-page')
         toggleMainInput.addEventListener('change', async (e) => {
-            const isChecked = e.target.checked
-            await toggleProductMainPage(product.id, isChecked)
+            await toggleProductMainPage(product.id, e.target.checked)
         })
 
         catalogTableBody.appendChild(tr)
@@ -523,7 +545,7 @@ function renderGridView(products) {
             ? product.images[0]
             : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" fill="%23eee"><rect width="100%" height="100%"/></svg>'
 
-        const formattedPrice = Number(product.price || 0).toLocaleString('uk-UA')
+        const formattedPrice = formatPrice(product.price)
 
         card.innerHTML = `
             <div class="product-card-photo-wrap" title="Переглянути деталі">
@@ -545,7 +567,7 @@ function renderGridView(products) {
                     </button>
                 </div>
                 <div class="card-footer">
-                    <div class="card-price">${formattedPrice} ₴</div>
+                    <div class="card-price">${formattedPrice}</div>
                     <div class="card-actions">
                         <button type="button" class="action-btn btn-grid-edit" title="Редагувати">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -612,7 +634,6 @@ async function toggleProductSold(id, is_sold) {
         const item = allProducts.find(p => p.id === id)
         if (item) item.is_sold = is_sold
 
-        // Якщо цей же товар зараз відкритий у редакторі — синхронізуємо
         if (editingProductId === id) {
             setEditorSoldState(is_sold)
         }
@@ -694,6 +715,11 @@ function renderGallery() {
 }
 
 function removeGalleryPhoto(index) {
+    const removed = galleryItems[index]
+    if (removed && removed.type === 'file' && removed.src.startsWith('blob:')) {
+        URL.revokeObjectURL(removed.src)
+    }
+
     galleryItems.splice(index, 1)
     if (activePhotoIndex >= galleryItems.length) {
         activePhotoIndex = Math.max(0, galleryItems.length - 1)
@@ -725,7 +751,7 @@ function handleNewFiles(fileList) {
         galleryItems.push({
             type: 'file',
             src: objectUrl,
-            file: file
+            file
         })
         addedCount++
     }
@@ -834,9 +860,7 @@ function collectDetails() {
 // ФОРМА РЕДАКТОРА: ЦІНА, ОРЕНДА ТА РЕЖИМИ
 // ==========================================================================
 function updatePricePreview() {
-    const raw = priceInput.value
-    const num = raw === '' ? 0 : Number(raw)
-    btnPricePreview.textContent = Number.isNaN(num) ? '0' : num.toLocaleString('uk-UA')
+    btnPricePreview.textContent = formatNumber(priceInput.value)
 }
 
 priceInput.addEventListener('input', updatePricePreview)
@@ -863,16 +887,23 @@ rentalCheckbox.addEventListener('change', () => {
     }
 })
 
-let isCustomSubcategory = false
-
 function setCustomSubcategoryMode(isCustom) {
     isCustomSubcategory = isCustom
     if (isCustom) {
         subcategoryInput.style.display = 'none'
         subcategoryCustomInput.style.display = 'block'
-        toggleCustomSubcatBtn.textContent = 'Список'
-        toggleCustomSubcatBtn.title = 'Обрати підкатегорію зі списку'
-    } 
+        if (toggleCustomSubcatBtn) {
+            toggleCustomSubcatBtn.textContent = 'Список'
+            toggleCustomSubcatBtn.title = 'Обрати підкатегорію зі списку'
+        }
+    } else {
+        subcategoryInput.style.display = 'block'
+        subcategoryCustomInput.style.display = 'none'
+        if (toggleCustomSubcatBtn) {
+            toggleCustomSubcatBtn.textContent = 'Своя'
+            toggleCustomSubcatBtn.title = 'Ввести власну підкатегорію'
+        }
+    }
 }
 
 function updateSubcategoryVisibility() {
@@ -915,6 +946,13 @@ function setSubcategoryValue(val) {
     }
 }
 
+categoryInput.addEventListener('change', updateSubcategoryVisibility)
+
+if (toggleCustomSubcatBtn) {
+    toggleCustomSubcatBtn.addEventListener('click', () => {
+        setCustomSubcategoryMode(!isCustomSubcategory)
+    })
+}
 
 // Перехід у режим створення
 function resetEditorToCreateMode() {
@@ -945,17 +983,16 @@ function startEditingProduct(product) {
     editingProductId = product.id
     editingProductIdInput.value = product.id
 
-    editorModeBadge.textContent = `РЕДАГУВАННЯ • ID: ${product.id.slice(0, 8)}`
+    editorModeBadge.textContent = `РЕДАГУВАННЯ • ID: ${String(product.id).slice(0, 8)}`
     editorModeBadge.classList.add('editing')
     editorHeaderTitle.textContent = `${product.brand || ''} — ${product.title || ''}`
     submitBtnText.textContent = 'ЗБЕРЕГТИ ЗМІНИ'
     btnCancelEdit.style.display = 'inline-flex'
 
-    // Заповнюємо поля
     brandInput.value = product.brand || ''
     conditionSelect.value = product.condition || 'New'
     titleInput.value = product.title || ''
-    priceInput.value = product.price || ''
+    priceInput.value = product.price ?? ''
     categoryInput.value = product.category || ''
     setSubcategoryValue(product.subcategory)
     descriptionInput.value = product.description || ''
@@ -963,12 +1000,11 @@ function startEditingProduct(product) {
     rentalCheckbox.checked = Boolean(product.rental_available)
     rentalPriceGroup.style.display = product.rental_available ? 'flex' : 'none'
     rentalPriceInput.required = Boolean(product.rental_available)
-    rentalPriceInput.value = product.rental_price || ''
+    rentalPriceInput.value = product.rental_price ?? ''
 
     isOnMainPage.checked = Boolean(product.isonmainpage)
     setEditorSoldState(Boolean(product.is_sold))
 
-    // Завантажуємо існуючі фото в галерею
     galleryItems = []
     if (Array.isArray(product.images)) {
         product.images.forEach(url => {
@@ -982,7 +1018,6 @@ function startEditingProduct(product) {
     renderGallery()
     updatePricePreview()
 
-    // Заповнюємо характеристики
     initDefaultDetails(product.details)
     formErrorMessage.textContent = ''
 
@@ -1046,7 +1081,7 @@ form.addEventListener('submit', async (event) => {
     const category = categoryInput.value.trim()
     const price = Number(priceInput.value)
 
-    if (!brand || !title || !category || Number.isNaN(price)) {
+    if (!brand || !title || !category || priceInput.value === '' || !Number.isFinite(price)) {
         formErrorMessage.textContent = 'Заповніть обов’язкові поля: бренд, назва, категорія та ціна.'
         showToast('Заповніть обов’язкові поля', 'error')
         return
@@ -1058,7 +1093,6 @@ form.addEventListener('submit', async (event) => {
     try {
         showToast(isEditMode ? 'Оновлюємо фотографії...' : 'Завантажуємо нові фотографії...', 'info', 2000)
 
-        // Завантажуємо лише нові файли, зберігаємо наявні URL
         const finalImageUrls = []
         for (const item of galleryItems) {
             if (item.type === 'file' && item.file) {
@@ -1090,10 +1124,9 @@ form.addEventListener('submit', async (event) => {
         }
 
         if (isEditMode) {
-            // Оновлення існуючого товару
             showToast('Зберігаємо оновлення товару...', 'info', 2000)
 
-            const { data, error } = await supabase
+            const { error } = await supabase
                 .from('products')
                 .update(productPayload)
                 .eq('id', editingProductId)
@@ -1103,12 +1136,11 @@ form.addEventListener('submit', async (event) => {
 
             showToast(`Товар "${brand} — ${title}" успішно оновлено!`, 'success', 3500)
         } else {
-            // Додавання нового товару
             showToast('Створюємо новий товар...', 'info', 2000)
 
             productPayload.id = crypto.randomUUID()
 
-            const { data, error } = await supabase
+            const { error } = await supabase
                 .from('products')
                 .insert([productPayload])
                 .select()
@@ -1118,11 +1150,9 @@ form.addEventListener('submit', async (event) => {
             showToast(`Товар "${brand} — ${title}" успішно додано!`, 'success', 3500)
         }
 
-        // Оновлюємо список товарів та повертаємося до каталогу
         await loadProducts(true)
         resetEditorToCreateMode()
         switchView('catalog')
-
     } catch (err) {
         console.error('Помилка збереження:', err)
         formErrorMessage.textContent = `Помилка: ${err.message || 'Не вдалося зберегти'}`
@@ -1146,7 +1176,7 @@ function openDeleteModal(product) {
     deleteItemSoldRibbon.style.display = product.is_sold ? 'block' : 'none'
     deleteItemBrand.textContent = product.brand || 'Бренд'
     deleteItemTitle.textContent = product.title || 'Назва товару'
-    deleteItemPrice.textContent = `${Number(product.price || 0).toLocaleString('uk-UA')} ₴`
+    deleteItemPrice.textContent = formatPrice(product.price)
 
     deleteModal.classList.add('is-open')
     deleteModal.setAttribute('aria-hidden', 'false')
@@ -1186,7 +1216,6 @@ btnConfirmDelete.addEventListener('click', async () => {
         closeDeleteModal()
         showToast(`Товар "${targetTitle}" успішно видалено!`, 'success', 3500)
 
-        // Якщо зараз редагувався цей же товар - скидаємо форму
         if (editingProductId === targetId) {
             resetEditorToCreateMode()
         }
@@ -1216,8 +1245,8 @@ function openPreviewModal(product) {
         `).join('')
         : '<p style="color:var(--text-light); font-size:0.8rem;">Не вказано</p>'
 
-    const rentalHtml = product.rental_available && product.rental_price
-        ? `<div style="font-size:0.84rem; color:var(--text-muted); margin-top:4px;">Доступно для оренди: <b>${Number(product.rental_price).toLocaleString('uk-UA')} ₴/день</b></div>`
+    const rentalHtml = product.rental_available && product.rental_price != null && product.rental_price !== ''
+        ? `<div style="font-size:0.84rem; color:var(--text-muted); margin-top:4px;">Доступно для оренди: <b>${formatRentalPrice(product.rental_price)}</b></div>`
         : ''
 
     previewModalContent.innerHTML = `
@@ -1246,7 +1275,7 @@ function openPreviewModal(product) {
                     ${escapeHtml(product.title || 'Без назви')}
                 </h2>
                 <div style="font-size:1.5rem; font-weight:600; color:var(--text-main);">
-                    ${Number(product.price || 0).toLocaleString('uk-UA')} ₴
+                    ${formatPrice(product.price)}
                 </div>
                 ${rentalHtml}
             </div>
@@ -1284,7 +1313,6 @@ function openPreviewModal(product) {
         </div>
     `
 
-    // Перемикання мініатюр у модалці
     const mainImg = previewModalContent.querySelector('#previewModalMainImg')
     previewModalContent.querySelectorAll('#previewModalThumbs .preview-thumb-wrap').forEach(thumb => {
         thumb.addEventListener('click', () => {
@@ -1294,7 +1322,6 @@ function openPreviewModal(product) {
         })
     })
 
-    // Кнопка Available / Sold out з модалки
     const previewSoldBtn = previewModalContent.querySelector('#btnPreviewToggleSold')
     previewSoldBtn.addEventListener('click', async () => {
         previewSoldBtn.disabled = true
@@ -1308,7 +1335,6 @@ function openPreviewModal(product) {
         }
     })
 
-    // Кнопка редагувати з модалки
     previewModalContent.querySelector('#btnPreviewEditThis').addEventListener('click', () => {
         closePreviewModal()
         startEditingProduct(product)
@@ -1326,24 +1352,12 @@ function closePreviewModal() {
 previewModalClose.addEventListener('click', closePreviewModal)
 previewModalBackdrop.addEventListener('click', closePreviewModal)
 
-// Закриття модалок по Escape
 window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         closeDeleteModal()
         closePreviewModal()
     }
 })
-
-// Утиліта для безпечного відображення HTML
-function escapeHtml(str) {
-    if (str === null || str === undefined) return ''
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;')
-}
 
 // ==========================================================================
 // АВТОРИЗАЦІЯ ТА ПЕРЕВІРКА ПРАВ АДМІНІСТРАТОРА
@@ -1445,4 +1459,3 @@ async function initApp() {
 }
 
 initApp()
-    
